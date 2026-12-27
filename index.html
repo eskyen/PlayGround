@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lucia sul Lago</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;font-family:Trebuchet MS,Arial,sans-serif;background:#9ac8c3}canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;z-index:5;left:20px;right:20px;top:16px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;color:#17343a;text-shadow:0 2px rgba(255,255,255,.7)}
+.panel{padding:10px 14px;border:2px solid rgba(255,255,255,.75);border-radius:16px;background:rgba(238,248,231,.78);box-shadow:0 5px 16px rgba(31,91,94,.15);backdrop-filter:blur(5px)}
+#title{font-family:Georgia,serif;font-size:20px;font-weight:bold}.stat{font-size:14px;margin-top:4px}.stat b{font-size:18px}
+#progress{position:fixed;z-index:5;left:50%;bottom:20px;transform:translateX(-50%);width:min(420px,58vw);height:12px;border:2px solid white;border-radius:20px;background:rgba(24,86,92,.35);overflow:hidden}#progress i{display:block;height:100%;width:0;background:#ffdc78;box-shadow:0 0 10px #fff}
+#tip{position:fixed;z-index:5;left:50%;bottom:42px;transform:translateX(-50%);font-weight:bold;color:white;font-size:13px;text-shadow:0 2px 3px #1c6667;pointer-events:none}
+#overlay{position:fixed;z-index:10;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(120deg,rgba(45,112,110,.18),rgba(10,53,56,.45));transition:.25s}#card{width:min(520px,calc(100vw - 32px));text-align:center;color:#17343a;padding:28px;border:3px solid #fff;border-radius:26px;background:rgba(249,246,221,.94);box-shadow:0 18px 50px rgba(18,66,69,.35)}
+.kicker{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:#b76543;font-weight:bold}h1{font-family:Georgia,serif;font-size:clamp(38px,8vw,66px);line-height:.9;margin:12px 0}.sub{font-size:16px;line-height:1.5}.btn{margin-top:14px;border:0;border-radius:999px;background:#d85e45;color:white;padding:14px 28px;font-size:17px;font-weight:bold;cursor:pointer;box-shadow:0 5px 0 #913f32}#controls{display:flex;gap:8px;margin-top:18px}.key{display:inline-flex;width:38px;height:38px;align-items:center;justify-content:center;border:2px solid #7d9a91;border-radius:9px;background:#fff;color:#3d6967;font-weight:bold}
+#touch{display:none;position:fixed;z-index:8;left:0;right:0;bottom:18px;justify-content:space-between;padding:0 18px;pointer-events:none}.pad{display:flex;gap:8px}.tbtn{width:62px;height:62px;border:2px solid rgba(255,255,255,.8);border-radius:50%;background:rgba(241,246,220,.75);color:#315b58;font-size:24px;font-weight:bold;pointer-events:auto;touch-action:none;box-shadow:0 5px 12px rgba(31,91,94,.18)}
+@media(pointer:coarse),(max-width:760px){#touch{display:flex}.hud-hide{display:none}.panel{padding:8px 10px}#title{font-size:16px}}
+</style></head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div class="panel"><div id="title">LUCIA <span style="color:#d65e45">◆</span></div><div class="stat">Il giro del lago · <b id="time">00:00.0</b></div></div><div class="panel hud-hide"><div class="stat">Bandiera <b id="flag">1 / 7</b></div></div></div>
+<div id="progress"><i id="bar"></i></div><div id="tip">Tieni il ritmo —  W / ↑ e S / ↓</div>
+<div id="overlay"><div id="card"><div class="kicker">Lago di Lecco</div><h1>Remare con Lucia</h1><p class="sub">Guida la barca attraverso i sette paletti.<br>Evita le scogliere e raggiungi la villa sul lato opposto.</p><div id="controls"><span style="margin-right:auto"></span><span class="key">A</span><span class="key">W</span><span class="key">D</span><span style="margin-left:4px"></span></div><button class="btn" id="start">INIZIA IL GIRO</button></div></div>
+<div id="touch"><div class="pad"><button class="tbtn" id="left">◀</button><button class="tbtn" id="right">▶</button></div><div class="pad"><button class="tbtn" id="brake">−</button><button class="tbtn" id="row">＋</button></div></div>
+<script>
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');let W,H,dpr;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.prevent.prevented});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let boat={x:0,y:0,angle:0,v:0},running=false,won=false,startTime=0,elapsed=0,shake=0,checkpoint=0;
+const cp=[];
+function reset(){boat={x:W*.18,y:H*.72,angle:-.15,v:0};checkpoint=0;elapsed=0;won=false;shake=0;buildCourse()}
+function buildCourse(){cp.length=0;for(let i=0;i<7;i++){const t=(i+1)/8;cp.push({x:W*(.18+t*.78),y:H*(.68-.48*Math.sin(t*Math.PI)+.06*Math.sin(t*Math.PI*3),angle:0})}cp[cp.length-1].x=W*.92;cp[cp.length-1].y=H*.58}
+reset();
+function bind(id,key){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true});el.addEventListener('pointerup',()=>keys[key]=false);el.addEventListener('pointercancel',()=>keys[key]=false)}bind('left','a');bind('right','d');bind('brake','s');bind('row','w');
+addEventListener('keydown',e=>{if(!running&& (e.key==='Enter'||e.key===' '))start()});
+document.getElementById('start').onclick=start;
+function start(){document.getElementById('overlay').style.display='none';reset();running=true;won=false;startTime=performance.now()}
+function lake(x,y){const n=Math.sin(x*.013+Math.sin(y*.018)*2)*18+Math.sin(y*.027+x*.004)*8;return n}
+function drawLake(){const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#aacfc8');sky.addColorStop(.38,'#83b4af');sky.addColorStop(1,'#4e9c9b');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ // mountains
+ctx.fillStyle='#789e95';ctx.beginPath();ctx.moveTo(0,H*.5);ctx.lineTo(W*.09,H*.28);ctx.lineTo(W*.18,H*.43);ctx.lineTo(W*.29,H*.18);ctx.lineTo(W*.43,H*.43);ctx.lineTo(W*.56,H*.22);ctx.lineTo(W*.67,H*.44);ctx.lineTo(W*.78,H*.12);ctx.lineTo(W*.91,H*.39);ctx.lineTo(W,H*.26);ctx.lineTo(W,H*.58);ctx.closePath();ctx.fill();
+ctx.fillStyle='#718d83';for(let i=0;i<7;i++){const x=i*W/6;ctx.beginPath();ctx.moveTo(x-30,H*.48);ctx.lineTo(x+W*.06,H*.36);ctx.lineTo(x+W*.12,H*.48);ctx.fill()}
+ // lake
+ctx.fillStyle='#80bab1';ctx.beginPath();ctx.moveTo(0,H*.48);ctx.quadraticCurveTo(W*.25,H*.42,W*.5,H*.48);ctx.quadraticCurveTo(W*.75,H*.54,W,H*.46);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fill();
+ctx.strokeStyle='rgba(224,239,216,.45)';ctx.lineWidth=2;for(let y=H*.52;y<H;y+=22){ctx.beginPath();for(let x=-20;x<W+20;x+=18)ctx.lineTo(x,y+lake(x,y));ctx.stroke()}
+ drawShore();}
+function drawShore(){ctx.fillStyle='#536f60';ctx.beginPath();ctx.moveTo(0,H*.49);ctx.quadraticCurveTo(W*.12,H*.44,W*.24,H*.51);ctx.quadraticCurveTo(W*.14,H*.57,0,H*.55);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(W,H*.46);ctx.quadraticCurveTo(W*.88,H*.49,W*.78,H*.43);ctx.quadraticCurveTo(W*.91,H*.38,W,H*.42);ctx.closePath();ctx.fill();ctx.fillStyle='#6f8b66';for(let i=0;i<12;i++){ctx.beginPath();ctx.arc((i*137)%W,H*.43+(i%3)*18,18+i%5*5,0,7);ctx.fill()}}
+function drawVillage(){ctx.save();ctx.translate(W*.83,H*.39);ctx.fillStyle='#d9c18b';ctx.fillRect(-10,20,80,38);ctx.fillStyle='#ad5e43';ctx.beginPath();ctx.moveTo(-18,20);ctx.lineTo(30,-5);ctx.lineTo(78,20);ctx.closePath();ctx.fill();ctx.fillStyle='#617864';ctx.fillRect(30,38,12,20);ctx.restore()}
+function drawCheckpoints(){cp.forEach((p,i)=>{if(i<checkpoint)return;ctx.save();ctx.translate(p.x,p.y);ctx.strokeStyle=i===checkpoint?'#fff59a':'#eee4bd';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-12,-14);ctx.lineTo(-12,30);ctx.moveTo(12,-14);ctx.lineTo(12,30);ctx.stroke();ctx.fillStyle=i===checkpoint?'#df674d':'#cfad62';ctx.beginPath();ctx.moveTo(-12,-14);ctx.lineTo(28,-2);ctx.lineTo(-12,8);ctx.closePath();ctx.fill();ctx.restore()})}
+function drawBoat(){ctx.save();ctx.translate(boat.x,boat.y);ctx.rotate(boat.angle);ctx.fillStyle='#d66a4f';ctx.beginPath();ctx.moveTo(-34,0);ctx.quadraticCurveTo(-25,-17,32,-12);ctx.quadraticCurveTo(42,-2,32,12);ctx.quadraticCurveTo(-25,17,-34,0);ctx.fill();ctx.fillStyle='#f2dfad';ctx.beginPath();ctx.ellipse(0,0,23,8,0,0,7);ctx.fill();ctx.fillStyle='#466d68';ctx.fillRect(-5,-12,10,24);ctx.strokeStyle='#b47a55';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-3,-12);ctx.lineTo(0,-27);ctx.lineTo(3,-12);ctx.stroke();ctx.fillStyle='#f3eee0';ctx.beginPath();ctx.moveTo(0,-26);ctx.lineTo(14,-14);ctx.lineTo(0,-12);ctx.fill();ctx.restore();ctx.fillStyle='rgba(35,109,111,.28)';ctx.beginPath();ctx.ellipse(boat.x-18,boat.y+17,42,7,boat.angle,0,7);ctx.fill()}
+function update(dt){if(!running)return;elapsed=(performance.now()-startTime)/1000;if(keys.w||keys.arrowup)boat.v+=55*dt;if(keys.s||keys.arrowdown)boat.v-=85*dt;if(keys.a||keys.arrowleft)boat.angle-=1.25*dt;if(keys.d||keys.arrowright)boat.angle+=1.25*dt;boat.v*=Math.pow(.985,dt*60);boat.v=Math.max(-20,Math.min(150,boat.v));boat.x+=Math.cos(boat.angle)*boat.v*dt;boat.y+=Math.sin(boat.angle)*boat.v*dt;boat.x=Math.max(22,Math.min(W-22,boat.x));boat.y=Math.max(H*.47,Math.min(H-20,boat.y));if(checkpoint<cp.length){const p=cp[checkpoint],dist=Math.hypot(boat.x-p.x,boat.y-p.y);if(dist<42){checkpoint++;shake=8;document.getElementById('flag').textContent=(checkpoint+1)+' / 7';document.getElementById('bar').style.width=(checkpoint/cp.length*100)+'%';if(checkpoint===cp.length)finish()}}}
+function finish(){running=false;won=true;document.getElementById('overlay').style.display='flex';document.querySelector('#card').innerHTML=`<div class="kicker">Giro completato</div><h1>Brava Lucia!</h1><p class="sub">Hai attraversato il Lago di Lecco in<br><b>${format(elapsed)}</b></p><button class="btn" onclick="start()">REMARE ANCORA</button>`}
+function format(t){const m=Math.floor(t/60),s=(t%60).toFixed(1).padStart(4,'0');return `${String(m).padStart(2,'0')}:${s}`}
+let last=performance.now();function loop(now){const dt=Math.min(.033,(now-last)/1000);last=now;update(dt);drawLake();drawVillage();drawCheckpoints();drawBoat();if(running)document.getElementById('time').textContent=format(elapsed);if(shake>0)shake*=.88;requestAnimationFrame(loop)}requestAnimationFrame(loop);
+</script></body></html>
