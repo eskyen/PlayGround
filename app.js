@@ -10,7 +10,6 @@ function buildPiano(){
  const white=[];for(let i=0;i<keyCount;i++){const n=startNote+i;if(!names[n%12].includes('#'))white.push(n)}
  piano.style.setProperty('--count',keyCount);
  white.forEach(n=>{const k=document.createElement('div');k.className='key white';k.dataset.note=n;k.innerHTML=`<b>${names[n%12]}</b><span>${n}</span>`;piano.appendChild(k)});
- // Black keys are anchored to the boundary after the preceding white key.
  for(let n=startNote;n<startNote+keyCount;n++){
    if(names[n%12].includes('#')){
      const preceding=white.filter(x=>x<n).length;
@@ -19,6 +18,11 @@ function buildPiano(){
      b.innerHTML=`<b>${names[n%12]}</b>`;piano.appendChild(b)
    }
  }
+ piano.querySelectorAll('.key').forEach(k=>{
+   const n=+k.dataset.note;
+   k.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();pressNote(n)}, {passive:false});
+   k.addEventListener('pointerup',e=>{e.preventDefault();releaseNote(n)}, {passive:false});
+ });
 }
 buildPiano();
 function makeDemo(){
@@ -50,9 +54,15 @@ function draw(){
   ctx.fillStyle=n.hit?'#66f0b1':n.miss?'#ff5575':(nearHit?'#ffb15c':colForNote(n.note));
   ctx.globalAlpha=n.hit?1:.88;roundRect(ctx,x-ww/2,y-25,ww,Math.max(18,n.duration*speed*70),7);ctx.fill();ctx.restore();
  }
- // Light the exact target key just before the note reaches the hit line.
+ // Light only the unresolved note nearest to the hit line.
  document.querySelectorAll('.key.target').forEach(k=>k.classList.remove('target'));
- for(const n of notes){if(!n.hit&&!n.miss&&Math.abs(n.time-elapsed)<.34){const k=document.querySelector(`.key[data-note="${n.note}"]`);if(k)k.classList.add('target')}}
+ let current=null,currentDistance=Infinity;
+ for(const n of notes){
+   if(n.hit||n.miss||n.time<elapsed-.34||n.time>elapsed+.34)continue;
+   const d=Math.abs(n.time-elapsed);
+   if(d<currentDistance){current=n;currentDistance=d}
+ }
+ if(current){const k=document.querySelector(`.key[data-note="${current.note}"]`);if(k)k.classList.add('target')}
 }
 function roundRect(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r)}
 function loop(t){if(!lastTime)lastTime=t;const dt=Math.min((t-lastTime)/1000,.05);lastTime=t;if(playing&&!paused){elapsed+=dt;for(const n of notes){if(!n.hit&&!n.miss){const delta=n.time-elapsed;if(delta<-0.23){n.miss=true;score.miss++;score.combo=0;showToast('MISSED','bad');updateStats();if(mode==='strict'){paused=true;showToast('ASPETTA','bad')}}}}}draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
