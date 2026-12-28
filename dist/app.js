@@ -270,13 +270,14 @@ function loadMidiBuffer(buffer, title, sourceLabel) {
   })));
   loaded.sort((a, b) => a.time - b.time);
   if (!loaded.length) throw new Error('Il file MIDI non contiene note');
+  const duration = loaded.reduce((longest, note) => Math.max(longest, note.time + note.duration), 0);
+  if (loaded.length < 20) throw new Error('Il file MIDI contiene troppo poche note');
+  if (duration < 30) throw new Error('Il brano MIDI dura meno di 30 secondi');
   notes = loaded; elapsed = 0; stopPlayback(); resetScore();
   const tempos = parsed.header.tempos.length;
+  const durationLabel = `${Math.floor(duration / 60)}:${String(Math.floor(duration % 60)).padStart(2, '0')}`;
   document.getElementById('songName').textContent = title;
-  const sourceMeta = sourceLabel === 'Catalogo KEYDROP'
-    ? 'MIDI dimostrativo generato · Catalogo KEYDROP'
-    : sourceLabel;
-  document.getElementById('songMeta').textContent = `${loaded.length} note · ${tempos || 1} tempo${sourceMeta ? ' · ' + sourceMeta : ''}`;
+  document.getElementById('songMeta').textContent = `${loaded.length} note · ${durationLabel} · ${tempos || 1} tempo${sourceLabel ? ' · ' + sourceLabel : ''}`;
   document.getElementById('fileInput').value = '';
 }
 document.getElementById('fileInput').onchange = async e => {
@@ -332,7 +333,13 @@ function renderSearchResults() {
     const button = document.createElement('button'); button.type = 'button'; button.className = 'search-result';
     const content = document.createElement('span'), title = document.createElement('b'), detail = document.createElement('small');
     title.textContent = (song.name || 'Brano MIDI').replace(/\.mid(i)?$/i, '');
-    detail.textContent = `${Number(song.plays || 0).toLocaleString()} ascolti · difficoltà ${estimatedDifficulty(song)}`;
+    const noteCount = Number(song.noteCount || song.notesCount || 0);
+    const duration = Number(song.duration || song.durationSeconds || 0);
+    const facts = [song.source || 'Catalogo MIDI', song.license || 'licenza indicata alla fonte'];
+    if (noteCount > 0) facts.push(`${noteCount.toLocaleString()} note`);
+    if (duration > 0) facts.push(`${Math.round(duration / 60)}:${String(Math.floor(duration % 60)).padStart(2, '0')}`);
+    facts.push(`difficoltà stimata ${estimatedDifficulty(song)}`);
+    detail.textContent = facts.join(' · ');
     const action = document.createElement('em'); action.textContent = 'AVVIA →';
     content.append(title, detail); button.append(content, action);
     button.onclick = () => selectOnlineSong(song, button);
@@ -357,8 +364,8 @@ document.getElementById('onlineSearchForm').addEventListener('submit', async e =
     const result = payload.result || payload;
     searchSongs = Array.isArray(result.results) ? result.results : [];
     searchStatus.textContent = searchSongs.length
-      ? `${payload.fallback ? 'MIDI dimostrativi KEYDROP (BitMidi non disponibile) · ' : ''}${searchSongs.length} risultati — seleziona un brano per avviarlo`
-      : 'Nessun risultato. Prova un’altra ricerca.';
+      ? `${payload.source || searchSongs[0].source || 'Catalogo MIDI'} · ${searchSongs.length} risultati reali — seleziona un brano per caricarlo`
+      : 'Nessun brano reale corrispondente trovato. Prova il nome completo dell’artista o il titolo (ad es. “Bach”).';
     renderSearchResults();
   } catch (err) {
     if (requestId !== searchRequest) return;
@@ -373,16 +380,17 @@ async function selectOnlineSong(song, button) {
   searchStatus.textContent = 'Download e preparazione del brano MIDI…';
   try {
     let response;
-    if (song.fallback && song.downloadUrl?.startsWith('/api/keydrop/')) {
+    if (song.downloadUrl?.startsWith('/api/midi/download')) {
       response = await fetch(song.downloadUrl);
     } else {
       const url = new URL(song.downloadUrl, BITMIDI);
-      if (url.origin !== BITMIDI) throw new Error('URL MIDI non valido');
+      if (url.origin !== BITMIDI || !/\.midi?$/i.test(url.pathname)) throw new Error('URL MIDI non valido');
       response = await fetch(`/api/bitmidi/download?url=${encodeURIComponent(url.pathname + url.search)}`);
     }
     if (!response.ok) throw new Error(`Download HTTP ${response.status}`);
     const buffer = await response.arrayBuffer();
-    loadMidiBuffer(buffer, (song.name || 'Brano MIDI').replace(/\.mid(i)?$/i, ''), song.fallback ? 'Catalogo KEYDROP' : 'BitMidi');
+    const attribution = [song.source || 'BitMidi', song.license].filter(Boolean).join(' · ');
+    loadMidiBuffer(buffer, (song.name || 'Brano MIDI').replace(/\.mid(i)?$/i, ''), attribution);
     onlineDialog.close();
     startPlayback();
     showToast('BRANO AVVIATO · SUONA LE NOTE', 'good');
