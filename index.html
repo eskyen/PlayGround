@@ -23,16 +23,19 @@
     .keyboard-help{position:absolute;bottom:198px;left:50%;transform:translateX(-50%);z-index:5;border:1px solid #394667;border-radius:20px;background:#11172acc;padding:7px 13px;font-size:11px;color:var(--muted);backdrop-filter:blur(8px)}
     .toast{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) scale(.9);z-index:8;font-size:38px;font-weight:950;letter-spacing:-1px;opacity:0;transition:.18s}.toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}.toast.good{color:var(--good);text-shadow:0 0 25px #66f0b155}.toast.bad{color:var(--bad);text-shadow:0 0 25px #ff557555}
     .bottom-actions{display:flex;gap:8px;margin-top:14px}.bottom-actions button{flex:1}
+     .online-search{font-size:12px;border-color:#40557a;white-space:nowrap}.online-search .search-label{margin-left:4px}
+     dialog{width:min(460px,calc(100vw - 28px));border:1px solid #394667;border-radius:14px;background:#10172d;color:var(--ink);padding:22px;box-shadow:0 24px 90px #000b}dialog::backdrop{background:#030611c9;backdrop-filter:blur(4px)}dialog h2{margin:0 0 6px;font-size:20px}dialog p{color:var(--muted);font-size:13px;line-height:1.45;margin:0 0 16px}.search-fields{display:grid;gap:12px}.search-fields label{display:grid;gap:6px;color:var(--muted);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1px}.search-fields input,.search-fields select{width:100%;height:42px;border:1px solid var(--line);border-radius:8px;background:#090d1d;color:white;padding:0 11px;font:inherit;text-transform:none;letter-spacing:normal}.search-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.search-hint{margin-top:14px!important;font-size:11px!important}
     .key.target{background:linear-gradient(#ffd68a,#ff9d45)!important;box-shadow:0 0 30px #ffad55!important;animation:targetPulse .48s ease-in-out infinite alternate}@keyframes targetPulse{to{filter:brightness(1.18)}}
     @media(max-width:760px){
       .app{grid-template-rows:50px 1fr}.sidebar{display:none}.sidebar.open{display:block;position:absolute;z-index:30;top:50px;left:0;bottom:0;width:min(300px,78vw);border-right:1px solid var(--line);box-shadow:18px 0 50px #0009}.stage{grid-column:1}main{display:block}.piano{height:112px}.keyboard-help{bottom:120px;font-size:9px;padding:5px 9px}.hitline{bottom:112px}header{padding:0 8px;gap:6px}.brand{font-size:14px}.status{display:none}header button{height:34px;padding:0 8px;font-size:11px}.iconbtn{display:inline-block}.stage{height:100%}
     }
     @media(max-width:760px) and (orientation:portrait){.app:before{content:"Ruota il telefono in orizzontale";position:absolute;z-index:20;left:50%;bottom:18px;transform:translateX(-50%);padding:8px 12px;border-radius:16px;background:#1b2442;border:1px solid #4b587a;color:#dce3ff;font-size:11px}}
-  </style>
+  @media(max-width:480px){.online-search{width:38px;min-width:38px;padding:0;font-size:16px}.online-search .search-label{display:none}#demoBtn{font-size:10px;padding:0 6px}}
+</style>
 </head>
 <body>
 <div class="app">
-<header><div class="brand">KEY<span>DROP</span></div><div class="status"><i class="dot" id="dot"></i><span id="midiStatus">Nessun dispositivo MIDI</span></div><button class="iconbtn" id="settingsBtn" title="Impostazioni">⚙</button><button id="demoBtn">Canzone demo</button><button class="primary" id="playBtn">▶ PLAY</button></header>
+<header><div class="brand">KEY<span>DROP</span></div><div class="status"><i class="dot" id="dot"></i><span id="midiStatus">Nessun dispositivo MIDI</span></div><button class="iconbtn" id="settingsBtn" title="Impostazioni" aria-label="Impostazioni">⚙</button><button class="online-search" id="onlineSearchBtn" type="button" title="Cerca brani MIDI online" aria-label="Cerca brani MIDI online">🔎<span class="search-label"> MIDI online</span></button><button id="demoBtn">Canzone demo</button><button class="primary" id="playBtn">▶ PLAY</button></header>
 <main><aside class="sidebar">
   <div class="label">Modalità</div><div class="seg"><button class="active" id="modeStrict">Precisione</button><button id="modeFlow">Continua</button></div>
   <div class="label">Tasti della tastiera</div><select id="keyCount"><option value="25">25 tasti</option><option value="49" selected>49 tasti</option><option value="61">61 tasti</option><option value="88">88 tasti</option></select>
@@ -44,6 +47,19 @@
 </aside>
 <section class="stage"><canvas id="canvas"></canvas><div class="hitline"></div><div class="keyboard-help" id="keyboardHelp">Premi 1–8 oppure usa la tastiera MIDI</div><div class="toast" id="toast"></div><div class="piano" id="piano"></div></section>
 </main>
+<dialog id="onlineSearchDialog" aria-labelledby="onlineSearchTitle">
+  <form id="onlineSearchForm">
+    <h2 id="onlineSearchTitle">Cerca MIDI online</h2>
+    <p>Trova brani MIDI sul web e poi importali con “Importa file .mid”. La ricerca si apre in una nuova scheda.</p>
+    <div class="search-fields">
+      <label for="onlineQuery">Brano o artista<input id="onlineQuery" type="search" placeholder="es. Beethoven, Zelda, jazz" required></label>
+      <label for="onlineCategory">Categoria<select id="onlineCategory"><option value="">Tutte le categorie</option><option value="classical">Classica</option><option value="videogame">Videogiochi</option><option value="film soundtrack">Colonne sonore</option><option value="pop">Pop / rock</option><option value="jazz">Jazz</option></select></label>
+      <label for="onlineDifficulty">Difficoltà<select id="onlineDifficulty"><option value="">Qualsiasi difficoltà</option><option value="easy beginner piano">Facile</option><option value="intermediate piano">Media</option><option value="advanced piano">Avanzata</option></select></label>
+    </div>
+    <p class="search-hint">Suggerimento: puoi cercare anche il titolo di una canzone. Verifica sempre licenza e affidabilità del sito da cui scarichi.</p>
+    <div class="search-actions"><button id="closeSearchBtn" type="button">Annulla</button><button class="primary" type="submit">Cerca MIDI ↗</button></div>
+  </form>
+</dialog>
 </div>
 <script src="app.js"></script>
 </body></html>
