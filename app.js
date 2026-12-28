@@ -352,7 +352,9 @@ document.getElementById('onlineSearchForm').addEventListener('submit', async e =
     if (requestId !== searchRequest) return;
     const result = payload.result || payload;
     searchSongs = Array.isArray(result.results) ? result.results : [];
-    searchStatus.textContent = searchSongs.length ? `${searchSongs.length} risultati — seleziona un brano per caricarlo` : 'Nessun risultato. Prova un’altra ricerca.';
+    searchStatus.textContent = searchSongs.length
+      ? `${payload.fallback ? 'Catalogo KEYDROP · ' : ''}${searchSongs.length} risultati — seleziona un brano per caricarlo`
+      : 'Nessun risultato. Prova un’altra ricerca.';
     renderSearchResults();
   } catch (err) {
     if (requestId !== searchRequest) return;
@@ -366,12 +368,17 @@ async function selectOnlineSong(song, button) {
   button.querySelector('em').textContent = 'CARICAMENTO…';
   searchStatus.textContent = 'Download e preparazione del brano MIDI…';
   try {
-    const url = new URL(song.downloadUrl, BITMIDI);
-    if (url.origin !== BITMIDI) throw new Error('URL MIDI non valido');
-    const response = await fetch(`/api/bitmidi/download?url=${encodeURIComponent(url.pathname + url.search)}`);
+    let response;
+    if (song.fallback && song.downloadUrl?.startsWith('/api/keydrop/')) {
+      response = await fetch(song.downloadUrl);
+    } else {
+      const url = new URL(song.downloadUrl, BITMIDI);
+      if (url.origin !== BITMIDI) throw new Error('URL MIDI non valido');
+      response = await fetch(`/api/bitmidi/download?url=${encodeURIComponent(url.pathname + url.search)}`);
+    }
     if (!response.ok) throw new Error(`Download HTTP ${response.status}`);
     const buffer = await response.arrayBuffer();
-    loadMidiBuffer(buffer, (song.name || 'Brano MIDI').replace(/\.mid(i)?$/i, ''), 'BitMidi');
+    loadMidiBuffer(buffer, (song.name || 'Brano MIDI').replace(/\.mid(i)?$/i, ''), song.fallback ? 'Catalogo KEYDROP' : 'BitMidi');
     onlineDialog.close();
     showToast('BRANO MIDI PRONTO', 'good');
   } catch (err) {

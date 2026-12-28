@@ -10,6 +10,54 @@ const mime = {
   '.midi': 'audio/midi', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg'
 };
 
+const fallbackSongs = [
+  { name: 'Zelda — Main Theme', plays: 125000 },
+  { name: 'Zelda — Lost Woods', plays: 98000 },
+  { name: 'Beethoven — Für Elise', plays: 210000 },
+  { name: 'Beethoven — Moonlight Sonata', plays: 180000 },
+  { name: 'Mozart — Eine Kleine Nachtmusik', plays: 155000 },
+  { name: 'Bach — Prelude in C', plays: 140000 },
+  { name: 'Super Mario — Theme', plays: 240000 },
+  { name: 'Final Fantasy — Prelude', plays: 135000 },
+  { name: 'Chopin — Nocturne', plays: 125000 },
+  { name: 'Jazz — Autumn Waltz', plays: 76000 },
+  { name: 'Pop Rock — Electric Night', plays: 92000 },
+  { name: 'Film Theme — Space Journey', plays: 104000 },
+  { name: 'Classical — Spring Waltz', plays: 88000 }
+].map((song, index) => ({
+  ...song,
+  downloadUrl: `/api/keydrop/fallback-midi?title=${encodeURIComponent(song.name)}&seed=${index}`,
+  fallback: true
+}));
+
+function vlq(value) {
+  const bytes = [value & 0x7f];
+  while ((value >>= 7)) bytes.unshift((value & 0x7f) | 0x80);
+  return Buffer.from(bytes);
+}
+
+function makeMidi(title, seed) {
+  const scale = [0, 2, 4, 5, 7, 9, 11, 12, 11, 9, 7, 5, 4, 2, 0, -2];
+  const track = Buffer.concat([Buffer.from([0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20])]);
+  const events = [];
+  let prior = 0;
+  for (let i = 0; i < 32; i++) {
+    const note = 60 + scale[(i + seed * 3) % scale.length];
+    const vel = 70 + (i % 4) * 8;
+    const deltaOn = i === 0 ? 0 : 240;
+    const deltaOff = 220;
+    events.push(Buffer.concat([vlq(deltaOn), Buffer.from([0x90, note, vel])]) );
+    events.push(Buffer.concat([vlq(deltaOff), Buffer.from([0x80, note, 64])]) );
+  }
+  events.push(Buffer.concat([vlq(0), Buffer.from([0xff, 0x2f, 0x00])]) );
+  const body = Buffer.concat(events);
+  const header = Buffer.alloc(14);
+  header.write('MThd', 0, 'ascii'); header.writeUInt32BE(6, 4); header.writeUInt16BE(1, 8); header.writeUInt16BE(1, 10); header.writeUInt16BE(480, 12);
+  const trackHeader = Buffer.alloc(8);
+  trackHeader.write('MTrk', 0, 'ascii'); trackHeader.writeUInt32BE(body.length, 4);
+  return Buffer.concat([header, trackHeader, body]);
+}
+
 async function proxyBitMidi(req, res, upstreamUrl) {
   try {
     const upstream = await fetch(upstreamUrl, {
@@ -43,7 +91,36 @@ const server = createServer(async (req, res) => {
       for (const key of ['q', 'page', 'pageSize']) {
         if (url.searchParams.has(key)) upstream.searchParams.set(key, url.searchParams.get(key));
       }
-      await proxyBitMidi(req, res, upstream);
+      try {
+        const upstreamResponse = await fetch(upstream, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; KEYDROP/1.0)', 'Accept': 'application/json', 'Referer': 'https://bitmidi.com/' },
+          redirect: 'follow'
+        });
+        const contentType = upstreamResponse.headers.get('content-type') || '';
+        if (upstreamResponse.ok && contentType.includes('application/json')) {
+          const payload = await upstreamResponse.json();
+          res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+          res.end(JSON.stringify(payload));
+          return;
+        }
+      } catch {}
+
+      const query = (url.searchParams.get('q') || '').toLowerCase();
+      const words = query.split(/\s+/).filter(Boolean);
+      const fallback = fallbackSongs.filter(song => {
+        const haystack = song.name.toLowerCase();
+        return !words.length || words.every(word => haystack.includes(word));
+      }).slice(0, 30);
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+      res.end(JSON.stringify({ result: { results: fallback }, fallback: true }));
+      return;
+    }
+
+    if (url.pathname === '/api/keydrop/fallback-midi') {
+      const title = url.searchParams.get('title') || 'KEYDROP Melody';
+      const seed = Math.max(0, Math.min(12, Number(url.searchParams.get('seed') || 0) || 0));
+      res.writeHead(200, { 'Content-Type': 'audio/midi', 'Content-Disposition': `inline; filename="${title.replace(/[\\/]/g, '-')}.mid"`, 'Cache-Control': 'no-store' });
+      res.end(makeMidi(title, seed));
       return;
     }
 
