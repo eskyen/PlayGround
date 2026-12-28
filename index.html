@@ -25,7 +25,7 @@
     .bottom-actions{display:flex;gap:8px;margin-top:14px}.bottom-actions button{flex:1}
     .key.target{background:linear-gradient(#ffd68a,#ff9d45)!important;box-shadow:0 0 30px #ffad55!important;animation:targetPulse .48s ease-in-out infinite alternate}@keyframes targetPulse{to{filter:brightness(1.18)}}
     @media(max-width:760px){
-      .app{grid-template-rows:50px 1fr}.sidebar{display:none}.stage{grid-column:1}main{display:block}.piano{height:112px}.keyboard-help{bottom:120px;font-size:9px;padding:5px 9px}.hitline{bottom:112px}header{padding:0 8px;gap:6px}.brand{font-size:14px}.status{display:none}header button{height:34px;padding:0 8px;font-size:11px}.iconbtn{display:none}.stage{height:100%}
+      .app{grid-template-rows:50px 1fr}.sidebar{display:none}.sidebar.open{display:block;position:absolute;z-index:30;top:50px;left:0;bottom:0;width:min(300px,78vw);border-right:1px solid var(--line);box-shadow:18px 0 50px #0009}.stage{grid-column:1}main{display:block}.piano{height:112px}.keyboard-help{bottom:120px;font-size:9px;padding:5px 9px}.hitline{bottom:112px}header{padding:0 8px;gap:6px}.brand{font-size:14px}.status{display:none}header button{height:34px;padding:0 8px;font-size:11px}.iconbtn{display:inline-block}.stage{height:100%}
     }
     @media(max-width:760px) and (orientation:portrait){.app:before{content:"Ruota il telefono in orizzontale";position:absolute;z-index:20;left:50%;bottom:18px;transform:translateX(-50%);padding:8px 12px;border-radius:16px;background:#1b2442;border:1px solid #4b587a;color:#dce3ff;font-size:11px}}
   </style>
