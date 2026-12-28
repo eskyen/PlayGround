@@ -385,7 +385,7 @@ async function selectOnlineSong(song, button) {
     console.error(err);
     buttons.forEach(b => { b.disabled = false; });
     button.querySelector('em').textContent = 'RIPROVA →';
-    searchStatus.textContent = 'Impossibile caricare questo file MIDI. Prova un altro risultato.';
+    searchStatus.textContent = `Impossibile caricare questo file MIDI: ${err.message || 'errore sconosciuto'}`;
   }
 }
 
