@@ -33,8 +33,26 @@ function initAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webki
 function synth(n,d=.18){initAudio();const o=audioCtx.createOscillator(),g=audioCtx.createGain(),f=audioCtx.createBiquadFilter();o.type='triangle';o.frequency.value=440*Math.pow(2,(n-69)/12);f.type='lowpass';f.frequency.value=2400;g.gain.setValueAtTime(.0001,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.16,audioCtx.currentTime+.015);g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+d);o.connect(f).connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+d+.02)}
 function xForNote(n){const w=canvas.clientWidth,h=canvas.clientHeight;if(n<startNote||n>=startNote+keyCount)return null;return ((n-startNote+.5)/keyCount)*w}
 function colForNote(n){const idx=n-startNote;return idx<0||idx>=keyCount?'#8d72ff':(idx%12===0?'#71e7ff':'#9a84ff')}
-function draw(){const w=canvas.clientWidth,h=canvas.clientHeight;pianoArea=190;ctx.clearRect(0,0,w,h);const speed=+document.getElementById('speed').value/60;const travel=h-190;const hitY=h-190;
- for(const n of notes){if(n.hit||n.miss&&n.time+0.7<elapsed)continue;const y=hitY-(n.time-elapsed)*speed*70;if(y<-100||y>hitY+20)continue;const x=xForNote(n.note);if(x===null)continue;const ww=Math.max(w/keyCount*.82,12);ctx.save();ctx.shadowColor=colForNote(n.note);ctx.shadowBlur=12;ctx.fillStyle=n.hit?'#66f0b1':n.miss?'#ff5575':colForNote(n.note);ctx.globalAlpha=n.hit?1:.88;roundRect(ctx,x-ww/2,y-25,ww,Math.max(18,n.duration*speed*70),7);ctx.fill();ctx.restore();}
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ const pianoHeight=window.matchMedia('(max-width:760px)').matches?145:190;
+ ctx.clearRect(0,0,w,h);
+ const speed=+document.getElementById('speed').value/60;
+ const hitY=h-pianoHeight;
+ for(const n of notes){
+  if(n.hit||(n.miss&&n.time+0.7<elapsed))continue;
+  const y=hitY-(n.time-elapsed)*speed*70;
+  if(y<-100||y>hitY+20)continue;
+  const x=xForNote(n.note);if(x===null)continue;
+  const ww=Math.max(w/keyCount*.82,12);
+  const nearHit=Math.abs(n.time-elapsed)<.34&&!n.hit&&!n.miss;
+  ctx.save();ctx.shadowColor=nearHit?'#ffbd66':colForNote(n.note);ctx.shadowBlur=nearHit?28:12;
+  ctx.fillStyle=n.hit?'#66f0b1':n.miss?'#ff5575':(nearHit?'#ffb15c':colForNote(n.note));
+  ctx.globalAlpha=n.hit?1:.88;roundRect(ctx,x-ww/2,y-25,ww,Math.max(18,n.duration*speed*70),7);ctx.fill();ctx.restore();
+ }
+ // Light the exact target key just before the note reaches the hit line.
+ document.querySelectorAll('.key.target').forEach(k=>k.classList.remove('target'));
+ for(const n of notes){if(!n.hit&&!n.miss&&Math.abs(n.time-elapsed)<.34){const k=document.querySelector(`.key[data-note="${n.note}"]`);if(k)k.classList.add('target')}}
 }
 function roundRect(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r)}
 function loop(t){if(!lastTime)lastTime=t;const dt=Math.min((t-lastTime)/1000,.05);lastTime=t;if(playing&&!paused){elapsed+=dt;for(const n of notes){if(!n.hit&&!n.miss){const delta=n.time-elapsed;if(delta<-0.23){n.miss=true;score.miss++;score.combo=0;showToast('MISSED','bad');updateStats();if(mode==='strict'){paused=true;showToast('ASPETTA','bad')}}}}}draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
