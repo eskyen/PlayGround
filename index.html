@@ -24,7 +24,7 @@
     .toast{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) scale(.9);z-index:8;font-size:38px;font-weight:950;letter-spacing:-1px;opacity:0;transition:.18s}.toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}.toast.good{color:var(--good);text-shadow:0 0 25px #66f0b155}.toast.bad{color:var(--bad);text-shadow:0 0 25px #ff557555}
     .bottom-actions{display:flex;gap:8px;margin-top:14px}.bottom-actions button{flex:1}
      .online-search{font-size:12px;border-color:#40557a;white-space:nowrap}.online-search .search-label{margin-left:4px}
-     dialog{width:min(460px,calc(100vw - 28px));border:1px solid #394667;border-radius:14px;background:#10172d;color:var(--ink);padding:22px;box-shadow:0 24px 90px #000b}dialog::backdrop{background:#030611c9;backdrop-filter:blur(4px)}dialog h2{margin:0 0 6px;font-size:20px}dialog p{color:var(--muted);font-size:13px;line-height:1.45;margin:0 0 16px}.search-fields{display:grid;gap:12px}.search-fields label{display:grid;gap:6px;color:var(--muted);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1px}.search-fields input,.search-fields select{width:100%;height:42px;border:1px solid var(--line);border-radius:8px;background:#090d1d;color:white;padding:0 11px;font:inherit;text-transform:none;letter-spacing:normal}.search-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.search-hint{margin-top:14px!important;font-size:11px!important}
+     dialog{width:min(560px,calc(100vw - 28px));max-height:min(88vh,760px);overflow:auto;border:1px solid #394667;border-radius:14px;background:#10172d;color:var(--ink);padding:22px;box-shadow:0 24px 90px #000b}dialog::backdrop{background:#030611c9;backdrop-filter:blur(4px)}dialog h2{margin:0 0 6px;font-size:20px}dialog p{color:var(--muted);font-size:13px;line-height:1.45;margin:0 0 16px}.search-fields{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px}.search-fields label{display:grid;gap:6px;color:var(--muted);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:1px}.search-fields input,.search-fields select{width:100%;height:42px;border:1px solid var(--line);border-radius:8px;background:#090d1d;color:white;padding:0 9px;font:inherit;text-transform:none;letter-spacing:normal}.search-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.search-hint{margin-top:14px!important;font-size:11px!important}.search-status{min-height:20px;margin:14px 0 7px!important;color:var(--cyan)!important;font-size:12px!important}.search-results{display:grid;gap:7px;max-height:35vh;overflow:auto}.search-result{display:flex;align-items:center;gap:12px;width:100%;height:auto;min-height:54px;padding:9px 12px;text-align:left;background:#151d36}.search-result span{min-width:0;flex:1}.search-result b,.search-result small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.search-result b{font-size:12px}.search-result small{margin-top:3px;color:var(--muted);font-size:10px;font-weight:500}.search-result em{color:var(--cyan);font-size:11px;font-style:normal}.search-empty{color:var(--muted);padding:12px;text-align:center;font-size:12px}.result-dialog{text-align:center;width:min(400px,calc(100vw - 28px))}.result-dialog .grade{font-size:54px;font-weight:950;color:var(--cyan);margin:8px 0}.result-dialog .result-stats{display:flex;justify-content:center;gap:20px;margin:14px 0 20px}.result-dialog .result-stats b{display:block;font-size:20px}.result-dialog .result-stats small{color:var(--muted)}@media(max-width:560px){.search-fields{grid-template-columns:1fr 1fr}.search-fields label:first-child{grid-column:1/-1}.search-fields label{font-size:9px}}
     .key.target{background:linear-gradient(#ffd68a,#ff9d45)!important;box-shadow:0 0 30px #ffad55!important;animation:targetPulse .48s ease-in-out infinite alternate}@keyframes targetPulse{to{filter:brightness(1.18)}}
     @media(max-width:760px){
       .app{grid-template-rows:50px 1fr}.sidebar{display:none}.sidebar.open{display:block;position:absolute;z-index:30;top:50px;left:0;bottom:0;width:min(300px,78vw);border-right:1px solid var(--line);box-shadow:18px 0 50px #0009}.stage{grid-column:1}main{display:block}.piano{height:112px}.keyboard-help{bottom:120px;font-size:9px;padding:5px 9px}.hitline{bottom:112px}header{padding:0 8px;gap:6px}.brand{font-size:14px}.status{display:none}header button{height:34px;padding:0 8px;font-size:11px}.iconbtn{display:inline-block}.stage{height:100%}
@@ -50,15 +50,24 @@
 <dialog id="onlineSearchDialog" aria-labelledby="onlineSearchTitle">
   <form id="onlineSearchForm">
     <h2 id="onlineSearchTitle">Cerca MIDI online</h2>
-    <p>Trova brani MIDI sul web e poi importali con “Importa file .mid”. La ricerca si apre in una nuova scheda.</p>
+    <p>Cerca nel catalogo MIDI e carica un brano direttamente nel piano, senza uscire dall’app.</p>
     <div class="search-fields">
       <label for="onlineQuery">Brano o artista<input id="onlineQuery" type="search" placeholder="es. Beethoven, Zelda, jazz" required></label>
-      <label for="onlineCategory">Categoria<select id="onlineCategory"><option value="">Tutte le categorie</option><option value="classical">Classica</option><option value="videogame">Videogiochi</option><option value="film soundtrack">Colonne sonore</option><option value="pop">Pop / rock</option><option value="jazz">Jazz</option></select></label>
-      <label for="onlineDifficulty">Difficoltà<select id="onlineDifficulty"><option value="">Qualsiasi difficoltà</option><option value="easy beginner piano">Facile</option><option value="intermediate piano">Media</option><option value="advanced piano">Avanzata</option></select></label>
+      <label for="onlineCategory">Categoria<select id="onlineCategory"><option value="">Tutte le categorie</option><option value="classical">Classica</option><option value="videogame">Videogiochi</option><option value="film">Colonne sonore</option><option value="pop">Pop / rock</option><option value="jazz">Jazz</option></select></label>
+      <label for="onlineDifficulty">Difficoltà<select id="onlineDifficulty"><option value="">Qualsiasi difficoltà</option><option value="easy">Facile</option><option value="medium">Media</option><option value="hard">Avanzata</option></select></label>
     </div>
-    <p class="search-hint">Suggerimento: puoi cercare anche il titolo di una canzone. Verifica sempre licenza e affidabilità del sito da cui scarichi.</p>
-    <div class="search-actions"><button id="closeSearchBtn" type="button">Annulla</button><button class="primary" type="submit">Cerca MIDI ↗</button></div>
+    <p class="search-status" id="searchStatus" aria-live="polite"></p>
+    <div class="search-results" id="searchResults" aria-live="polite"></div>
+    <p class="search-hint">I filtri di categoria e difficoltà sono stime basate sui titoli del catalogo. I file MIDI sono forniti da BitMidi.</p>
+    <div class="search-actions"><button id="closeSearchBtn" type="button">Chiudi</button><button class="primary" type="submit">Cerca MIDI</button></div>
   </form>
+</dialog>
+<dialog id="resultsDialog" class="result-dialog" aria-labelledby="resultsTitle">
+  <h2 id="resultsTitle">Brano completato!</h2>
+  <p id="resultsPraise">Ottimo lavoro!</p>
+  <div class="grade" id="resultsGrade">A</div>
+  <div class="result-stats"><div><b id="resultAccuracy">100%</b><small>Precisione</small></div><div><b id="resultCombo">0</b><small>Combo max</small></div><div><b id="resultErrors">0</b><small>Errori</small></div></div>
+  <div class="search-actions"><button id="resultsCloseBtn" type="button">Chiudi</button><button class="primary" id="resultsReplayBtn" type="button">↻ Riprova</button></div>
 </dialog>
 </div>
 <script src="app.js"></script>
