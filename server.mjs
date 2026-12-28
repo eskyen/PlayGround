@@ -10,54 +10,56 @@ const mime = {
   '.midi': 'audio/midi', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg'
 };
 
-const fallbackSongs = [
-  { name: 'Zelda — Main Theme', plays: 125000 },
-  { name: 'Zelda — Lost Woods', plays: 98000 },
-  { name: 'Beethoven — Für Elise', plays: 210000 },
-  { name: 'Beethoven — Moonlight Sonata', plays: 180000 },
-  { name: 'Mozart — Eine Kleine Nachtmusik', plays: 155000 },
-  { name: 'Bach — Prelude in C', plays: 140000 },
-  { name: 'Super Mario — Theme', plays: 240000 },
-  { name: 'Final Fantasy — Prelude', plays: 135000 },
-  { name: 'Chopin — Nocturne', plays: 125000 },
-  { name: 'Jazz — Autumn Waltz', plays: 76000 },
-  { name: 'Pop Rock — Electric Night', plays: 92000 },
-  { name: 'Film Theme — Space Journey', plays: 104000 },
-  { name: 'Classical — Spring Waltz', plays: 88000 }
-].map((song, index) => ({
-  ...song,
-  downloadUrl: `/api/keydrop/fallback-midi?title=${encodeURIComponent(song.name)}&seed=${index}`,
-  fallback: true
-}));
-
-function vlq(value) {
-  const bytes = [value & 0x7f];
-  while ((value >>= 7)) bytes.unshift((value & 0x7f) | 0x80);
-  return Buffer.from(bytes);
+function decodeHtml(text) {
+  return text.replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/&ndash;/g, '–').replace(/&mdash;/g, '—')
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 }
 
-function makeMidi(title, seed) {
-  const scale = [0, 2, 4, 5, 7, 9, 11, 12, 11, 9, 7, 5, 4, 2, 0, -2];
-  const titleBytes = Buffer.from(title.slice(0, 80), 'utf8');
-  const events = [
-    Buffer.concat([vlq(0), Buffer.from([0xff, 0x51, 0x03, 0x07, 0xa1, 0x20])]),
-    Buffer.concat([vlq(0), Buffer.from([0xff, 0x03]), vlq(titleBytes.length), titleBytes])
-  ];
-  for (let i = 0; i < 32; i++) {
-    const note = 60 + scale[(i + seed * 3) % scale.length];
-    const vel = 70 + (i % 4) * 8;
-    const deltaOn = i === 0 ? 0 : 240;
-    const deltaOff = 220;
-    events.push(Buffer.concat([vlq(deltaOn), Buffer.from([0x90, note, vel])]) );
-    events.push(Buffer.concat([vlq(deltaOff), Buffer.from([0x80, note, 64])]) );
+function htmlText(text) {
+  return decodeHtml(text.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+}
+
+function parseMutopiaResults(html, pageSize, query) {
+  const queryTerms = query.toLowerCase().split(/[^a-z0-9]+/i).filter(term => term.length >= 3);
+  const resultTables = [...html.matchAll(/<table\b[^>]*class=["'][^"']*\bresult-table\b[^"']*["'][^>]*>([\s\S]*?)<\/table>/gi)];
+  const results = [];
+  for (const tableMatch of resultTables) {
+    if (results.length >= pageSize) break;
+    const rows = [...tableMatch[1].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map(match => {
+      const source = match[1];
+      const cells = [...source.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(cell => cell[1]);
+      return { source, cells, text: cells.map(htmlText) };
+    });
+    const row = rows[0];
+    if (!row || row.text.length < 2 || !/^by\s/i.test(row.text[1])) continue;
+    const author = row.text[1].replace(/^by\s+/i, '');
+    const title = `${row.text[0]} — ${author}`;
+    if (queryTerms.length && !queryTerms.some(term => title.toLowerCase().includes(term))) continue;
+    const license = rows[2]?.text[1] || '';
+    if (!/public domain|creative commons|\bcc0\b/i.test(license)) continue;
+    const midiMatch = rows[3]?.source.match(/href=["']([^"']+\.mid(?:i)?(?:\?[^"']*)?)["']/i);
+    if (!midiMatch) continue;
+    const midiUrl = new URL(decodeHtml(midiMatch[1]), 'https://www.mutopiaproject.org');
+    if (midiUrl.origin !== 'https://www.mutopiaproject.org' || !midiUrl.pathname.startsWith('/ftp/')) continue;
+    const infoHref = rows[2].source.match(/href=["']([^"']*piece-info\.cgi\?id=[^"']+)["']/i)?.[1];
+    results.push({
+      name: title,
+      author,
+      license,
+      source: 'Mutopia Project',
+      sourceUrl: infoHref ? new URL(decodeHtml(infoHref), 'https://www.mutopiaproject.org').href : 'https://www.mutopiaproject.org/',
+      downloadUrl: `/api/midi/download?url=${encodeURIComponent(midiUrl.href)}`
+    });
   }
-  events.push(Buffer.concat([vlq(0), Buffer.from([0xff, 0x2f, 0x00])]) );
-  const body = Buffer.concat(events);
-  const header = Buffer.alloc(14);
-  header.write('MThd', 0, 'ascii'); header.writeUInt32BE(6, 4); header.writeUInt16BE(0, 8); header.writeUInt16BE(1, 10); header.writeUInt16BE(480, 12);
-  const trackHeader = Buffer.alloc(8);
-  trackHeader.write('MTrk', 0, 'ascii'); trackHeader.writeUInt32BE(body.length, 4);
-  return Buffer.concat([header, trackHeader, body]);
+  return results;
+}
+
+async function searchMutopia(query, pageSize) {
+  const upstream = new URL('https://www.mutopiaproject.org/cgibin/make-table.cgi');
+  upstream.searchParams.set('searchingfor', query);
+  const response = await fetch(upstream, { headers: { 'User-Agent': 'KEYDROP MIDI Trainer/1.0', 'Accept': 'text/html' }, signal: AbortSignal.timeout(12000) });
+  if (!response.ok) throw new Error(`Mutopia HTTP ${response.status}`);
+  return parseMutopiaResults(await response.text(), pageSize, query);
 }
 
 async function proxyBitMidi(req, res, upstreamUrl) {
@@ -88,50 +90,49 @@ const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://localhost');
 
-    if (url.pathname === '/api/bitmidi/search') {
-      const upstream = new URL('https://bitmidi.com/api/midi/search');
-      for (const key of ['q', 'page', 'pageSize']) {
-        if (url.searchParams.has(key)) upstream.searchParams.set(key, url.searchParams.get(key));
-      }
+    if (url.pathname === '/api/bitmidi/search' || url.pathname === '/api/midi/search') {
+      const query = (url.searchParams.get('q') || '').trim().slice(0, 100);
+      const pageSize = Math.max(1, Math.min(30, Number(url.searchParams.get('pageSize') || 30)));
+      if (!query) { res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'Search query is required' })); return; }
+
       try {
-        const upstreamResponse = await fetch(upstream, {
+        const upstream = new URL('https://bitmidi.com/api/midi/search');
+        upstream.searchParams.set('q', query);
+        upstream.searchParams.set('page', url.searchParams.get('page') || '0');
+        upstream.searchParams.set('pageSize', String(pageSize));
+        const response = await fetch(upstream, {
           headers: { 'User-Agent': 'Mozilla/5.0 (compatible; KEYDROP/1.0)', 'Accept': 'application/json', 'Referer': 'https://bitmidi.com/' },
-          redirect: 'follow'
+          redirect: 'follow', signal: AbortSignal.timeout(8000)
         });
-        const contentType = upstreamResponse.headers.get('content-type') || '';
-        if (upstreamResponse.ok && contentType.includes('application/json')) {
-          const payload = await upstreamResponse.json();
-          res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
-          res.end(JSON.stringify(payload));
+        const payload = response.ok && (response.headers.get('content-type') || '').includes('application/json') ? await response.json() : null;
+        const result = payload?.result || payload;
+        if (Array.isArray(result?.results) && result.results.length) {
+          result.results = result.results.map(song => ({ ...song, source: 'BitMidi' }));
+          res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+          res.end(JSON.stringify({ ...payload, source: 'BitMidi' }));
           return;
         }
       } catch {}
 
-      const query = (url.searchParams.get('q') || '').toLowerCase();
-      const words = query.split(/\s+/).filter(Boolean);
-      const fallback = fallbackSongs.filter(song => {
-        const haystack = song.name.toLowerCase();
-        return !words.length || words.every(word => haystack.includes(word));
-      }).slice(0, 30);
-      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
-      res.end(JSON.stringify({ result: { results: fallback }, fallback: true }));
+      try {
+        const results = await searchMutopia(query, pageSize);
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ result: { results }, source: 'Mutopia Project' }));
+      } catch (error) {
+        console.error('MIDI search error:', error.message);
+        res.writeHead(502, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Online MIDI catalogs are unavailable right now' }));
+      }
       return;
     }
 
-    if (url.pathname === '/api/keydrop/fallback-midi') {
-      const title = url.searchParams.get('title') || 'KEYDROP Melody';
-      const seed = Math.max(0, Math.min(12, Number(url.searchParams.get('seed') || 0) || 0));
-      const safeTitle = title.replace(/[^a-z0-9_-]+/gi, '-').replace(/^-+|-+$/g, '') || 'KEYDROP-Melody';
-      res.writeHead(200, { 'Content-Type': 'audio/midi', 'Content-Disposition': `inline; filename="${safeTitle}.mid"`, 'Cache-Control': 'no-store' });
-      res.end(makeMidi(title, seed));
-      return;
-    }
-
-    if (url.pathname === '/api/bitmidi/download') {
+    if (url.pathname === '/api/bitmidi/download' || url.pathname === '/api/midi/download') {
       const target = url.searchParams.get('url');
       if (!target) { res.writeHead(400).end('Missing MIDI URL'); return; }
       const upstream = new URL(target, 'https://bitmidi.com');
-      if (upstream.origin !== 'https://bitmidi.com') { res.writeHead(400).end('Invalid MIDI origin'); return; }
+      const isBitMidi = upstream.origin === 'https://bitmidi.com' && /\.midi?$/i.test(upstream.pathname);
+      const isMutopia = upstream.origin === 'https://www.mutopiaproject.org' && upstream.pathname.startsWith('/ftp/') && /\.midi?$/i.test(upstream.pathname);
+      if (!isBitMidi && !isMutopia) { res.writeHead(400).end('Invalid MIDI URL'); return; }
       await proxyBitMidi(req, res, upstream);
       return;
     }
