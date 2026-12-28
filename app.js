@@ -112,7 +112,7 @@ function draw() {
 function showToast(text, cls) {
   const el = document.getElementById('toast');
   el.textContent = text; el.className = 'toast show ' + cls;
-  clearTimeout(showToast.t); showToast.t = setTimeout(() => { el.className = 'toast'; }, 700);
+  clearTimeout(showToast.t); showToast.t = setTimeout(() => { el.className = 'toast'; }, 1800);
 }
 function getNextUnresolved() { return notes.find(n => !n.hit && !n.miss); }
 function pressNote(n) {
@@ -156,7 +156,8 @@ function startPlayback() {
     updatePlayButton(); return;
   }
   if (!notes.length) { showToast('NESSUNA NOTA MIDI', 'bad'); return; }
-  elapsed = 0; lastTime = 0; playing = true; paused = false; strictLock = false;
+  const firstNoteTime = notes[0]?.time || 0;
+  elapsed = firstNoteTime - 1.5; lastTime = 0; playing = true; paused = false; strictLock = false;
   resetScore(); notes.forEach(n => { n.hit = false; n.miss = false; n.errorCounted = false; });
   updatePlayButton();
 }
@@ -164,7 +165,7 @@ function stopPlayback() {
   playing = false; paused = false; strictLock = false; updatePlayButton();
 }
 function restartPlayback() {
-  elapsed = 0; stopPlayback(); resetScore();
+  elapsed = (notes[0]?.time || 0) - 1.5; stopPlayback(); resetScore();
   notes.forEach(n => { n.hit = false; n.miss = false; n.errorCounted = false; });
 }
 function checkFinished() {
@@ -272,7 +273,10 @@ function loadMidiBuffer(buffer, title, sourceLabel) {
   notes = loaded; elapsed = 0; stopPlayback(); resetScore();
   const tempos = parsed.header.tempos.length;
   document.getElementById('songName').textContent = title;
-  document.getElementById('songMeta').textContent = `${loaded.length} note · ${tempos || 1} tempo${sourceLabel ? ' · ' + sourceLabel : ''}`;
+  const sourceMeta = sourceLabel === 'Catalogo KEYDROP'
+    ? 'MIDI dimostrativo generato · Catalogo KEYDROP'
+    : sourceLabel;
+  document.getElementById('songMeta').textContent = `${loaded.length} note · ${tempos || 1} tempo${sourceMeta ? ' · ' + sourceMeta : ''}`;
   document.getElementById('fileInput').value = '';
 }
 document.getElementById('fileInput').onchange = async e => {
@@ -329,7 +333,7 @@ function renderSearchResults() {
     const content = document.createElement('span'), title = document.createElement('b'), detail = document.createElement('small');
     title.textContent = (song.name || 'Brano MIDI').replace(/\.mid(i)?$/i, '');
     detail.textContent = `${Number(song.plays || 0).toLocaleString()} ascolti · difficoltà ${estimatedDifficulty(song)}`;
-    const action = document.createElement('em'); action.textContent = 'CARICA →';
+    const action = document.createElement('em'); action.textContent = 'AVVIA →';
     content.append(title, detail); button.append(content, action);
     button.onclick = () => selectOnlineSong(song, button);
     searchResults.appendChild(button);
@@ -353,7 +357,7 @@ document.getElementById('onlineSearchForm').addEventListener('submit', async e =
     const result = payload.result || payload;
     searchSongs = Array.isArray(result.results) ? result.results : [];
     searchStatus.textContent = searchSongs.length
-      ? `${payload.fallback ? 'Catalogo KEYDROP · ' : ''}${searchSongs.length} risultati — seleziona un brano per caricarlo`
+      ? `${payload.fallback ? 'MIDI dimostrativi KEYDROP (BitMidi non disponibile) · ' : ''}${searchSongs.length} risultati — seleziona un brano per avviarlo`
       : 'Nessun risultato. Prova un’altra ricerca.';
     renderSearchResults();
   } catch (err) {
@@ -380,7 +384,8 @@ async function selectOnlineSong(song, button) {
     const buffer = await response.arrayBuffer();
     loadMidiBuffer(buffer, (song.name || 'Brano MIDI').replace(/\.mid(i)?$/i, ''), song.fallback ? 'Catalogo KEYDROP' : 'BitMidi');
     onlineDialog.close();
-    showToast('BRANO MIDI PRONTO', 'good');
+    startPlayback();
+    showToast('BRANO AVVIATO · SUONA LE NOTE', 'good');
   } catch (err) {
     console.error(err);
     buttons.forEach(b => { b.disabled = false; });
