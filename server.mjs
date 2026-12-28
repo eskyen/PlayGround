@@ -38,9 +38,11 @@ function vlq(value) {
 
 function makeMidi(title, seed) {
   const scale = [0, 2, 4, 5, 7, 9, 11, 12, 11, 9, 7, 5, 4, 2, 0, -2];
-  const track = Buffer.concat([Buffer.from([0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20])]);
-  const events = [];
-  let prior = 0;
+  const titleBytes = Buffer.from(title.slice(0, 80), 'utf8');
+  const events = [
+    Buffer.concat([vlq(0), Buffer.from([0xff, 0x51, 0x03, 0x07, 0xa1, 0x20])]),
+    Buffer.concat([vlq(0), Buffer.from([0xff, 0x03]), vlq(titleBytes.length), titleBytes])
+  ];
   for (let i = 0; i < 32; i++) {
     const note = 60 + scale[(i + seed * 3) % scale.length];
     const vel = 70 + (i % 4) * 8;
@@ -52,7 +54,7 @@ function makeMidi(title, seed) {
   events.push(Buffer.concat([vlq(0), Buffer.from([0xff, 0x2f, 0x00])]) );
   const body = Buffer.concat(events);
   const header = Buffer.alloc(14);
-  header.write('MThd', 0, 'ascii'); header.writeUInt32BE(6, 4); header.writeUInt16BE(1, 8); header.writeUInt16BE(1, 10); header.writeUInt16BE(480, 12);
+  header.write('MThd', 0, 'ascii'); header.writeUInt32BE(6, 4); header.writeUInt16BE(0, 8); header.writeUInt16BE(1, 10); header.writeUInt16BE(480, 12);
   const trackHeader = Buffer.alloc(8);
   trackHeader.write('MTrk', 0, 'ascii'); trackHeader.writeUInt32BE(body.length, 4);
   return Buffer.concat([header, trackHeader, body]);
@@ -119,7 +121,8 @@ const server = createServer(async (req, res) => {
     if (url.pathname === '/api/keydrop/fallback-midi') {
       const title = url.searchParams.get('title') || 'KEYDROP Melody';
       const seed = Math.max(0, Math.min(12, Number(url.searchParams.get('seed') || 0) || 0));
-      res.writeHead(200, { 'Content-Type': 'audio/midi', 'Content-Disposition': `inline; filename="${title.replace(/[\\/]/g, '-')}.mid"`, 'Cache-Control': 'no-store' });
+      const safeTitle = title.replace(/[^a-z0-9_-]+/gi, '-').replace(/^-+|-+$/g, '') || 'KEYDROP-Melody';
+      res.writeHead(200, { 'Content-Type': 'audio/midi', 'Content-Disposition': `inline; filename="${safeTitle}.mid"`, 'Cache-Control': 'no-store' });
       res.end(makeMidi(title, seed));
       return;
     }
