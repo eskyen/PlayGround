@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>KEYDROP — MIDI Trainer</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tonejs/midi@2.0.28/build/Midi.js"></script>
+  <style>
+    :root{--ink:#edf1ff;--muted:#8290b5;--panel:#11182e;--line:#263150;--cyan:#71e7ff;--violet:#8d72ff;--pink:#ff759e;--good:#66f0b1;--bad:#ff5575}
+    *{box-sizing:border-box} body{margin:0;background:#070a16;color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;overflow:hidden}
+    .app{height:100vh;display:grid;grid-template-rows:62px 1fr 220px}
+    header{display:flex;align-items:center;gap:14px;padding:0 22px;border-bottom:1px solid var(--line);background:rgba(10,14,31,.94)}
+    .brand{font-weight:900;letter-spacing:3px;font-size:18px}.brand span{color:var(--cyan)}
+    .status{margin-left:auto;display:flex;align-items:center;gap:9px;color:var(--muted);font-size:12px}.dot{width:8px;height8px;border-radius:50%;background:#ffbd66;box-shadow:0 0 12px currentColor}.dot.on{background:var(--good);color:var(--good)}
+    button,.seg button{border:1px solid var(--line);background:#171e35;color:var(--ink);height:38px;border-radius:8px;padding:0 13px;font-weight:750;cursor:pointer}button:hover{border-color:#6675a7}button.primary{background:linear-gradient(135deg,#6ce4ff,#7665f7);border:0;color:#07101e}.iconbtn{width:38px;padding:0;font-size:18px}
+    main{display:grid;grid-template-columns:300px 1fr;min-height:0}.sidebar{border-right:1px solid var(--line);background:#0d1224;padding:18px;overflow:auto}.stage{position:relative;overflow:hidden;background:linear-gradient(180deg,#0b1024 0%,#090c1b 100%)}
+    .stage:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(119,139,190,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(119,139,190,.05) 1px,transparent 1px);background-size:100% 80px,80px 100%;mask-image:linear-gradient(to bottom,transparent,#000 30%)}
+    .label{color:var(--muted);text-transform:uppercase;font-size:10px;font-weight:800;letter-spacing:1.6px;margin:17px 0 8px}.label:first-child{margin-top:0}.row{display:flex;gap:8px}.row>*{flex:1}.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:9px;padding:3px;background:#090d1d}.seg button{height:34px;border:0;background:transparent}.seg button.active{background:#252d50;color:white;box-shadow:0 2px 10px #0005}
+    input[type=range]{width:100%;accent-color:#7f79ff}select{width:100%;height:38px;border-radius:8px;border:1px solid var(--line);background:#171e35;color:white;padding:0 10px}.file{position:relative}.file input{position:absolute;inset:0;opacity:0;cursor:pointer}.file button{width:100%}.song{margin-top:8px;border:1px solid var(--line);border-radius:8px;padding:10px;background:#11172a}.song b{display:block;font-size:12px}.song small{color:var(--muted)}
+    .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}.stat{padding:9px;border:1px solid var(--line);border-radius:8px;background:#10162a}.stat small{color:var(--muted);display:block}.stat b{font-size:17px}.stat b.cyan{color:var(--cyan)}.stat b.pink{color:var(--pink)}
+    #canvas{position:absolute;inset:0;width:100%;height:100%}.hitline{position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);box-shadow:0 -8px 25px #71e7ff55;z-index:2}
+    .piano{position:absolute;left:0;right:0;bottom:0;height:190px;display:flex;border-top:2px solid #33405f;background:#dfe4f4;z-index:4}.key{position:relative;height:100%;flex:1;border-right:1px solid #7c8499;background:linear-gradient(#f9fbff,#d7ddec);color:#596178}.key.black{position:absolute;top:0;width:calc(100%/var(--count)*.64);height:61%;background:linear-gradient(145deg,#30384f,#090c17);border:2px solid #080b14;border-radius:0 0 7px 7px;z-index:3;transform:translateX(-50%);color:#bbc3dd}.key.active{background:linear-gradient(#91f1ff,#56aabf)!important;box-shadow:0 0 24px #71e7ff}.key.bad{background:linear-gradient(#ff9aaa,#ad455c)!important}.key span{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:10px;font-weight:800}.key b{position:absolute;bottom:30px;left:0;right:0;text-align:center;font-size:9px;color:#78839d}
+    .keyboard-help{position:absolute;bottom:198px;left:50%;transform:translateX(-50%);z-index:5;border:1px solid #394667;border-radius:20px;background:#11172acc;padding:7px 13px;font-size:11px;color:var(--muted);backdrop-filter:blur(8px)}
+    .toast{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) scale(.9);z-index:8;font-size:38px;font-weight:950;letter-spacing:-1px;opacity:0;transition:.18s}.toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}.toast.good{color:var(--good);text-shadow:0 0 25px #66f0b155}.toast.bad{color:var(--bad);text-shadow:0 0 25px #ff557555}
+    .bottom-actions{display:flex;gap:8px;margin-top:14px}.bottom-actions button{flex:1}
+    @media(max-width:760px){.app{grid-template-rows:56px 1fr 154px}main{grid-template-columns:1fr}.sidebar{position:absolute;left:-300px}.stage{grid-column:1}.piano{height:145px}.keyboard-help{bottom:153px}.stats{margin-top:8px}header{padding:0 12px}.status span:last-child{display:none}}
+  </style>
+</head>
+<body>
+<div class="app">
+<header><div class="brand">KEY<span>DROP</span></div><div class="status"><i class="dot" id="dot"></i><span id="midiStatus">Nessun dispositivo MIDI</span></div><button class="iconbtn" id="settingsBtn" title="Impostazioni">⚙</button><button id="demoBtn">Canzone demo</button><button class="primary" id="playBtn">▶ PLAY</button></header>
+<main><aside class="sidebar">
+  <div class="label">Modalità</div><div class="seg"><button class="active" id="modeStrict">Precisione</button><button id="modeFlow">Continua</button></div>
+  <div class="label">Tasti della tastiera</div><select id="keyCount"><option value="25">25 tasti</option><option value="49" selected>49 tasti</option><option value="61">61 tasti</option><option value="88">88 tasti</option></select>
+  <div class="label">Nota iniziale</div><select id="octave"><option value="36">C2 — 36</option><option value="48" selected>C3 — 48</option><option value="60">C4 — 60</option><option value="72">C5 — 72</option></select>
+  <div class="label">Velocità caduta</div><input id="speed" type="range" min="60" max="180" value="110"><div class="label">Canzone MIDI</div><div class="file"><button>＋ Importa file .mid</button><input id="fileInput" type="file" accept="audio/midi,audio/x-midi,.mid,.midi"></div>
+  <div class="song"><b id="songName">Demo — Spark Melody</b><small id="songMeta">12 battute · generata nel browser</small></div>
+  <div class="stats"><div class="stat"><small>Accuratezza</small><b class="cyan" id="accuracy">100%</b></div><div class="stat"><small>Combo</small><b id="combo">0</b></div><div class="stat"><small>Errori</small><b class="pink" id="errors">0</b></div></div>
+  <div class="bottom-actions"><button id="restartBtn">↻ Ricomincia</button></div>
+</aside>
+<section class="stage"><canvas id="canvas"></canvas><div class="hitline"></div><div class="keyboard-help" id="keyboardHelp">Premi 1–8 oppure usa la tastiera MIDI</div><div class="toast" id="toast"></div><div class="piano" id="piano"></div></section>
+</main>
+</div>
+<script src="app.js"></script>
+</body></html>
