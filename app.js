@@ -80,6 +80,20 @@ document.getElementById('settingsBtn').onclick=()=>{
  const sidebar=document.querySelector('.sidebar');
  sidebar.classList.toggle('open');
 };
+const onlineDialog=document.getElementById('onlineSearchDialog');
+document.getElementById('onlineSearchBtn').onclick=()=>{
+ if(typeof onlineDialog.showModal==='function')onlineDialog.showModal();
+ else onlineDialog.setAttribute('open','');
+ document.getElementById('onlineQuery').focus();
+};
+document.getElementById('closeSearchBtn').onclick=()=>onlineDialog.close();
+onlineDialog.addEventListener('click',e=>{if(e.target===onlineDialog)onlineDialog.close()});
+document.getElementById('onlineSearchForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const query=[document.getElementById('onlineQuery').value.trim(),document.getElementById('onlineCategory').value,document.getElementById('onlineDifficulty').value,'MIDI file download'].filter(Boolean).join(' ');
+ window.open('https://duckduckgo.com/?q='+encodeURIComponent(query),'_blank','noopener,noreferrer');
+ onlineDialog.close();
+});
 document.getElementById('modeStrict').onclick=()=>setMode('strict');document.getElementById('modeFlow').onclick=()=>setMode('flow');
 function setMode(m){mode=m;document.getElementById('modeStrict').classList.toggle('active',m==='strict');document.getElementById('modeFlow').classList.toggle('active',m==='flow');paused=false}
 document.getElementById('keyCount').onchange=e=>{keyCount=+e.target.value;buildPiano();};document.getElementById('octave').onchange=e=>{startNote=+e.target.value;buildPiano()};
