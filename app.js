@@ -66,6 +66,10 @@ function startPlayback(){initAudio();if(playing){playing=false;paused=false;docu
 document.getElementById('playBtn').onclick=startPlayback;
 document.getElementById('restartBtn').onclick=()=>{elapsed=0;playing=false;paused=false;resetScore();for(const n of notes){n.hit=false;n.miss=false}document.getElementById('playBtn').textContent='▶ PLAY'};
 document.getElementById('demoBtn').onclick=makeDemo;
+document.getElementById('settingsBtn').onclick=()=>{
+ const sidebar=document.querySelector('.sidebar');
+ sidebar.classList.toggle('open');
+};
 document.getElementById('modeStrict').onclick=()=>setMode('strict');document.getElementById('modeFlow').onclick=()=>setMode('flow');
 function setMode(m){mode=m;document.getElementById('modeStrict').classList.toggle('active',m==='strict');document.getElementById('modeFlow').classList.toggle('active',m==='flow');paused=false}
 document.getElementById('keyCount').onchange=e=>{keyCount=+e.target.value;buildPiano();};document.getElementById('octave').onchange=e=>{startNote=+e.target.value;buildPiano()};
